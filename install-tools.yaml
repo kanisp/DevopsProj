@@ -1,0 +1,16 @@
+stages:
+- stage: InstallTools
+  displayName: "Install Tools Stage"
+
+  jobs:
+    - job: InstallToolsOnExistingAgent
+      displayName: "Install Tools on Existing Agent"
+      pool:
+        name: "vadapav"                          # self-hosted agent pool
+        demands:
+          - Agent.Name -equals myagent  # target agent
+
+      steps:
+        - script: bash scripts/install-tools.sh
+          displayName: "Install Terraform, Azure CLI, Helm, Docker, Ansible, Kubectl"
+          workingDirectory: $(Build.SourcesDirectory)

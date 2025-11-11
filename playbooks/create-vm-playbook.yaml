@@ -1,0 +1,96 @@
+---
+- name: Create Azure VM prerequisites using CLI
+  hosts: localhost
+  connection: local
+
+  vars:
+    ansible_python_interpreter: /usr/bin/python3
+
+    region:        "{{ lookup('env','REGION') }}"
+    rgname:        "{{ lookup('env','RGNAME') }}"
+
+    vnetName:      "{{ lookup('env','VIRTUALNETWORK') }}"
+    subnetName:    "{{ lookup('env','SUBNETNAME') }}"
+    vnetCidr:      "{{ lookup('env','VNETADDR') }}"
+    subnetCidr:    "{{ lookup('env','SUBNETADDR') }}"
+
+    publicIpName:  "{{ lookup('env','PUBLICIPNAME') }}"
+    nsgName:       "{{ lookup('env','NSGNAME') }}"
+    nicName:       "{{ lookup('env','VMNAME') }}-nic"
+
+    vmName:        "{{ lookup('env','VMNAME') }}"
+    vmImage:       "{{ lookup('env','VMIMAGE') }}"
+    vmSize:        "{{ lookup('env','VMSIZE') }}"
+    adminUser:     "{{ lookup('env','ADMINUSER') }}"
+    adminPassword: "{{ lookup('env','ADMINPASSWORD') }}"
+
+  tasks:
+
+    - name: Create Resource Group
+      command: >
+        az group create
+        --name {{ rgname }}
+        --location {{ region }}
+
+    - name: Create Virtual Network and Subnet
+      command: >
+        az network vnet create
+        --resource-group {{ rgname }}
+        --name {{ vnetName }}
+        --address-prefixes {{ vnetCidr }}
+        --subnet-name {{ subnetName }}
+        --subnet-prefixes {{ subnetCidr }}
+
+    - name: Create Network Security Group
+      command: >
+        az network nsg create
+        --resource-group {{ rgname }}
+        --name {{ nsgName }}
+
+    - name: Create Public IP Address (Standard + Static)
+      command: >
+        az network public-ip create
+        --resource-group {{ rgname }}
+        --name {{ publicIpName }}
+        --sku Standard
+        --allocation-method Static
+
+    - name: Create Network Interface
+      command: >
+        az network nic create
+        --resource-group {{ rgname }}
+        --name {{ nicName }}
+        --vnet-name {{ vnetName }}
+        --subnet {{ subnetName }}
+        --network-security-group {{ nsgName }}
+        --public-ip-address {{ publicIpName }}
+
+    - name: Create VM using username/password (NO SSH keys)
+      command: >
+        az vm create
+        --resource-group {{ rgname }}
+        --name {{ vmName }}
+        --image {{ vmImage }}
+        --size {{ vmSize }}
+        --admin-username {{ adminUser }}
+        --admin-password "{{ adminPassword }}"
+        --nics {{ nicName }}
+      register: vm_output
+
+    - name: Display VM creation output
+      debug:
+        var: vm_output.stdout
+
+    - name: Extract Public IP
+      command: >
+        az vm show
+        --resource-group {{ rgname }}
+        --name {{ vmName }}
+        --show-details
+        --query "publicIps"
+        -o tsv
+      register: public_ip
+
+    - name: Display VM Public IP
+      debug:
+        msg: "VM Public IP: {{ public_ip.stdout }}"

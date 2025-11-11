@@ -1,0 +1,31 @@
+stages:
+- stage: CreateAKS
+  displayName: "Create AKS Cluster"
+
+  jobs:
+    - job: DeployAKS
+      displayName: "Deploy AKS using Terraform"
+      pool:
+        name: "vadapav"
+        demands:
+          - Agent.Name -equals myagent
+
+      steps:
+
+        - script: bash scripts/az-login.sh
+          displayName: "Login to Azure"
+          workingDirectory: $(Build.SourcesDirectory)
+          env:
+            azure_subscription_id: $(azure_subscription_id)
+            azure_tenant_id: $(azure_tenant_id)
+            azure_client_id: $(azure_client_id)
+            azure_client_secret: $(azure_client_secret)
+
+        - script: bash scripts/create-aks.sh
+          displayName: "Deploy AKS using Terraform"
+          workingDirectory: $(Build.SourcesDirectory)
+          env:
+            azure_subscription_id: $(azure_subscription_id)
+            azure_tenant_id: $(azure_tenant_id)
+            azure_client_id: $(azure_client_id)
+            azure_client_secret: $(azure_client_secret)
